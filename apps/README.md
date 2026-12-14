@@ -76,25 +76,83 @@ Plantilla en `.env.example`; los valores de Entra ID están en `../docs/decision
 | `AZURE_ISSUER_URI` | Issuer v2 del tenant |
 | `AZURE_AUDIENCES` | `api://<clientId>,<clientId>`. El GUID es obligatorio: los tokens v2 lo traen en `aud` y, sin él, el BFF responde 401 "Audience inválido" |
 | `ORACLE_URL` | `jdbc:oracle:thin:@barriodig_low?TNS_ADMIN=/wallet` (dentro del contenedor el wallet se monta en `/wallet`) |
-| `ORACLE_USER`, `ORACLE_PASSWORD` | Usuario de la aplicación en Oracle. Si la password tiene `$`, en este `.env` va como `$$` |
+| `ORACLE_<SVC>_USER`, `ORACLE_<SVC>_PASSWORD` | Un usuario de aplicación por servicio (`SVC` = REQUESTS, CATALOG, REPORT, AUDIT). El usuario por defecto es `BD_<SVC>_APP`. Contraseñas sin `$`. Detalle en *Secretos y migraciones* |
 | `CORS_ALLOWED_ORIGINS` | Orígenes del front separados por coma; por defecto `http://localhost:4200` |
 | `WALLET_HOST_PATH` | Solo `compose.yml`: ruta del wallet en el host; por defecto `./wallet` |
 | `REQUESTS_BASE_URL` | `http://requests:8081`. El compose se la pasa al BFF |
-| `CATALOG_BASE_URL` | `http://catalog:8082`. El compose se la pasa al BFF. Catalog usa las mismas `ORACLE_*` y el mismo wallet |
+| `CATALOG_BASE_URL` | `http://catalog:8082`. El compose se la pasa al BFF. Catalog usa su propio usuario y esquema (`BD_CATALOG`) y el mismo wallet |
 | `MQ_ADMIN_BASE_URL` | `http://mq-admin:8084`. El compose se la pasa al BFF. mq-admin no publica puerto |
 | `KAFKA_ADMIN_BASE_URL` | `http://kafka-admin:8085`. Solo `expose` |
 | `REPORT_BASE_URL` | `http://report:8086`. Solo `expose` |
 | `AUDIT_BASE_URL` | `http://audit:8087`. Solo `expose` |
 | `KAFKA_BOOTSTRAP_SERVERS` | Brokers para requests, report, audit y kafka-admin. Local: `KAFKA_HOST_IP:9092,9093,9094` (IP LAN, no `localhost`). EC2: IP privada de EC2-Kafka |
-| `INTERNAL_TOKEN` | Token compartido BFF ↔ mq-admin y kafka-admin (`X-Internal-Token`). Sin valor real en git |
+| `EDGE_HOST` | Hostname público del borde TLS (`<ip-con-guiones>.sslip.io`). Va en `env.config`; ver «Borde seguro (EP3.5-07)» |
+| `GATEWAY_SECRET` | Secreto que el Gateway escribe en `X-Gateway-Secret`; el BFF lo exige. Vive en SSM (admite `nuevo,viejo` durante una rotación) |
 | `RABBIT_ADDRESSES`, `RABBIT_USER`, `RABBIT_PASSWORD` | Se pasan explícitamente a Requests y Notify. Local: nodos de la red MQ; EC2: endpoint privado del nodo 1 |
 | `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD`, `RABBITMQ_MANAGEMENT_URL`, `RABBITMQ_VHOST` | Solo mq-admin. Local: `rabbitmq-1`, `5672`, `http://rabbitmq-1:15672`, `/`. EC2: DNS o IP privada de EC2-MQ. Usuario y password deben coincidir con los de MQ |
 | `RABBIT_NETWORK_NAME` | Solo local: red externa MQ compartida por Requests, Notify y mq-admin |
 
+## Secretos y migraciones (EP3.5-06)
+
+Cada servicio con Oracle tiene su esquema (`BD_REQUESTS`, `BD_CATALOG`, `BD_REPORT`, `BD_AUDIT`), un dueño que solo migra y un usuario de aplicación `BD_<SVC>_APP`. El de audit solo puede `SELECT` e `INSERT`. Las migraciones Flyway viajan dentro del jar de cada servicio.
+
+**Cuentas (una vez, como ADMIN):** `../scripts/gen-create-users.ps1` genera `create-users.local.sql` con las contraseñas guardadas en SSM (archivo ignorado por git); se ejecuta en Database Actions con *Run Script*. La plantilla sin secretos es `../db/create-users.sql`.
+
+**Secretos en la EC2:** nada en archivos planos.
+
+| Dónde | Qué |
+|---|---|
+| SSM Parameter Store `/barriodigital/*` (SecureString) | `ORACLE_<SVC>_PASSWORD`, `ORACLE_<SVC>_OWNER_PASSWORD`, `RABBIT_PASSWORD`, `SMTP_PASSWORD`, `GATEWAY_SECRET`, `BFF_SIGNING_KEYS` |
+| Secrets Manager `barriodigital/oracle-wallet` | El wallet (tar.gz en base64) |
+| `~/barriodigital/env.config` | Configuración sin secretos (URLs, hosts, flags) |
+| `/run/barriodigital` (tmpfs) | `env` y `wallet/` que `secrets/load-secrets.sh` arma al desplegar; desaparecen al reiniciar |
+
+La instancia necesita un perfil con permisos sobre SSM, Secrets Manager y KMS (en el laboratorio, `LabInstanceProfile`).
+
+```bash
+./secrets/bootstrap-secrets.sh        # una vez: .env plano -> SSM/Secrets Manager + env.config
+./secrets/up.sh                       # carga secretos, migra los 4 esquemas y levanta compose.ec2.jars.yml
+./secrets/bootstrap-secrets.sh --purge   # tras verificar: borra .env y wallet planos
+```
+
+Tras reiniciar la EC2, correr `./secrets/up.sh` de nuevo (el tmpfs queda vacío).
+
+**Rotar una contraseña sin reconstruir imágenes:** (1) `ALTER USER BD_<SVC>_APP IDENTIFIED BY "<nueva>"` como ADMIN; (2) `aws ssm put-parameter --name /barriodigital/ORACLE_<SVC>_PASSWORD --type SecureString --overwrite --value "<nueva>"`; (3) `./secrets/up.sh`. Las imágenes no cambian: el valor se lee de SSM al recrear el contenedor.
+
+**Migraciones:** `./secrets/migrate-db.sh [servicio ...]` es idempotente. Historial de un servicio, conectado como su dueño: `SELECT "installed_rank","version","description","success" FROM "flyway_schema_history";`.
+
+## Borde seguro (EP3.5-07)
+
+```
+navegador --HTTPS--> API Gateway --HTTPS + X-Gateway-Secret--> Caddy (Elastic IP, cert Let's Encrypt) --red de compose--> BFF --Bearer firmado--> servicios
+```
+
+- **TLS y HSTS.** `edge/Caddyfile` (contenedor `bd-edge`, puertos 80/443) usa un certificado gratuito para `EDGE_HOST` (`<ip-con-guiones>.sslip.io`, que resuelve a la Elastic IP) y agrega `Strict-Transport-Security`. `/internal/*` responde 404 hacia afuera.
+- **Solo por el Gateway.** El Gateway sobrescribe `X-Gateway-Secret` (parámetro de integración `overwrite:header.X-Gateway-Secret`); el BFF responde 403 sin ese header, salvo `/actuator/health`. Con un cliente que lo mande por su cuenta no cambia nada: el Gateway lo reemplaza.
+- **Sin puertos de servicios en el host.** Solo el borde publica (80/443). El security group de la EC2 de apps abre únicamente 80 y 443.
+- **Identidad firmada entre servicios.** El BFF emite un JWT RS256 de 60 s con audiencia del servicio destino y los `X-User-*`/`X-Source-Ip` en el claim `hdr`. Cada servicio lo verifica con el JWKS del BFF (`http://bff:8080/internal/jwks.json`) y arma `X-User-*` solo desde el claim: sin token válido responde 401, y un token emitido para `report` no sirve en `requests`. Reemplaza al antiguo `X-Internal-Token`.
+- **Rotación sin cortes.** `./secrets/edge-secrets.sh rotate-signing-key` antepone una clave nueva a la vigente en SSM y en `/run/barriodigital/keys/signing-keys`; el BFF relee el archivo (sin reiniciar), firma con la nueva y sigue publicando la anterior; los servicios refrescan el JWKS al ver un `kid` desconocido. Para el secreto del Gateway: `GATEWAY_SECRET=nuevo,viejo` en SSM, recrear el BFF, actualizar el Gateway con `scripts/ep35-07-edge.ps1`, y luego dejar solo `nuevo`.
+- **Límites (429).** El BFF cuenta por IP de origen (`X-Source-Ip` del Gateway): 20/min sin token y 300/min con token (`RATE_LIMIT_PUBLIC_PER_MIN`, `RATE_LIMIT_AUTH_PER_MIN`); responde 429 con `Retry-After` y el front avisa cuántos segundos esperar. El stage del API Gateway agrega un tope grueso (100 req/s, burst 200).
+
+Puesta en marcha (una vez por entorno, con la sesión del laboratorio):
+
+```bash
+# Elastic IP asociada a la EC2 de apps; EDGE_HOST=<ip con guiones>.sslip.io en ~/barriodigital/env.config
+./secrets/edge-secrets.sh init        # GATEWAY_SECRET y BFF_SIGNING_KEYS en SSM
+./secrets/up.sh                       # levanta bd-edge y recrea los servicios
+```
+
+```powershell
+.\apps\scripts\ep35-07-edge.ps1 -EdgeHost 54-1-2-3.sslip.io   # integraciones del Gateway, CORS y throttling
+```
+
+Desarrollo local: `compose.yml` apaga el secreto del Gateway (`GATEWAY_SECRET_REQUIRED=false`); los servicios siguen exigiendo la identidad firmada por el BFF local. Un servicio suelto sin BFF se puede probar con `EDGE_IDENTITY_REQUIRED=false`.
+
 ## Puertos
 
-- **BFF, 8080.** En producción el front no lo llama directo: las peticiones entran por el API Gateway, que las reenvía a este puerto (ver `../docs/operacion/despliegue-aws.md`).
-- **requests, 8081.** Los dos compose lo publican en el host (sirve para el health check local), así que en la EC2 el security group no debe abrir el 8081, solo el 8080.
+- **Borde (Caddy), 80 y 443.** Es lo único que publica la EC2 de apps. Termina TLS y reenvía al BFF; ver «Borde seguro (EP3.5-07)».
+- **BFF, 8080.** Solo `expose` en los compose de EC2: no se alcanza desde fuera. El API Gateway entra por el borde con `X-Gateway-Secret`.
+- **requests, 8081.** Solo `expose` en los compose de EC2 (`compose.yml` local lo publica para desarrollo y de todos modos exige identidad firmada).
 - **catalog, 8082.** Solo `expose`, sin `ports`. No se abre en el security group. El health se mira dentro del contenedor: `docker compose exec catalog curl -f http://localhost:8082/actuator/health`.
 - **notify, 8083.** Solo `expose`, sin `ports`, rutas públicas, BFF ni API Gateway. `docker compose exec notify curl -fsS http://localhost:8083/actuator/health`.
 - **mq-admin, 8084.** Solo `expose`, sin `ports`. El BFF lo llama por `MQ_ADMIN_BASE_URL`. `docker compose exec mq-admin curl -fsS http://localhost:8084/actuator/health`.

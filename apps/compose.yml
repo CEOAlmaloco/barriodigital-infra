@@ -67,7 +67,6 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Definir RABBITMQ_PASSWORD}
       RABBITMQ_MANAGEMENT_URL: ${RABBITMQ_MANAGEMENT_URL:-http://rabbitmq-1:15672}
       RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
-      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Definir INTERNAL_TOKEN}
     networks:
       - default
       - mq
@@ -89,7 +88,6 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx384m"
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Definir KAFKA_BOOTSTRAP_SERVERS}
-      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Definir INTERNAL_TOKEN}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8085/actuator/health/readiness"]
       interval: 20s
@@ -108,9 +106,10 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx384m"
       ORACLE_URL: ${ORACLE_URL}
-      ORACLE_USER: ${ORACLE_USER}
-      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+      ORACLE_USER: ${ORACLE_REPORT_USER:-BD_REPORT_APP}
+      ORACLE_PASSWORD: ${ORACLE_REPORT_PASSWORD:?Definir ORACLE_REPORT_PASSWORD}
       ORACLE_WALLET_DIR: /wallet
+      ORACLE_SCHEMA: BD_REPORT
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Definir KAFKA_BOOTSTRAP_SERVERS}
     volumes:
       - ${WALLET_HOST_PATH:-./wallet}:/wallet:ro
@@ -132,9 +131,10 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx256m"
       ORACLE_URL: ${ORACLE_URL}
-      ORACLE_USER: ${ORACLE_USER}
-      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+      ORACLE_USER: ${ORACLE_AUDIT_USER:-BD_AUDIT_APP}
+      ORACLE_PASSWORD: ${ORACLE_AUDIT_PASSWORD:?Definir ORACLE_AUDIT_PASSWORD}
       ORACLE_WALLET_DIR: /wallet
+      ORACLE_SCHEMA: BD_AUDIT
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Definir KAFKA_BOOTSTRAP_SERVERS}
     volumes:
       - ${WALLET_HOST_PATH:-./wallet}:/wallet:ro
@@ -156,9 +156,10 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx512m"
       ORACLE_URL: ${ORACLE_URL}
-      ORACLE_USER: ${ORACLE_USER}
-      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+      ORACLE_USER: ${ORACLE_REQUESTS_USER:-BD_REQUESTS_APP}
+      ORACLE_PASSWORD: ${ORACLE_REQUESTS_PASSWORD:?Definir ORACLE_REQUESTS_PASSWORD}
       ORACLE_WALLET_DIR: /wallet
+      ORACLE_SCHEMA: BD_REQUESTS
       RABBIT_ADDRESSES: ${RABBIT_ADDRESSES:-rabbitmq-1:5672,rabbitmq-2:5672}
       RABBIT_USER: ${RABBIT_USER:-barriodigital}
       RABBIT_PASSWORD: ${RABBIT_PASSWORD:?Definir RABBIT_PASSWORD}
@@ -189,9 +190,10 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx384m"
       ORACLE_URL: ${ORACLE_URL}
-      ORACLE_USER: ${ORACLE_USER}
-      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+      ORACLE_USER: ${ORACLE_CATALOG_USER:-BD_CATALOG_APP}
+      ORACLE_PASSWORD: ${ORACLE_CATALOG_PASSWORD:?Definir ORACLE_CATALOG_PASSWORD}
       ORACLE_WALLET_DIR: /wallet
+      ORACLE_SCHEMA: BD_CATALOG
     volumes:
       - ${WALLET_HOST_PATH:-./wallet}:/wallet:ro
     healthcheck:
@@ -219,7 +221,8 @@ services:
       KAFKA_ADMIN_BASE_URL: ${KAFKA_ADMIN_BASE_URL:-http://kafka-admin:8085}
       REPORT_BASE_URL: ${REPORT_BASE_URL:-http://report:8086}
       AUDIT_BASE_URL: ${AUDIT_BASE_URL:-http://audit:8087}
-      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Definir INTERNAL_TOKEN}
+      # Local: no hay Gateway delante; los servicios siguen exigiendo la identidad firmada por este BFF.
+      GATEWAY_SECRET_REQUIRED: "false"
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
     depends_on:
       requests:
