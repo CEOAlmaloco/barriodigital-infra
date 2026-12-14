@@ -76,11 +76,11 @@ Plantilla en `.env.example`; los valores de Entra ID están en `../docs/decision
 | `AZURE_ISSUER_URI` | Issuer v2 del tenant |
 | `AZURE_AUDIENCES` | `api://<clientId>,<clientId>`. El GUID es obligatorio: los tokens v2 lo traen en `aud` y, sin él, el BFF responde 401 "Audience inválido" |
 | `ORACLE_URL` | `jdbc:oracle:thin:@barriodig_low?TNS_ADMIN=/wallet` (dentro del contenedor el wallet se monta en `/wallet`) |
-| `ORACLE_USER`, `ORACLE_PASSWORD` | Usuario de la aplicación en Oracle. Si la password tiene `$`, en este `.env` va como `$$` |
+| `ORACLE_<SVC>_USER`, `ORACLE_<SVC>_PASSWORD` | Un usuario de aplicación por servicio (`SVC` = REQUESTS, CATALOG, REPORT, AUDIT). El usuario por defecto es `BD_<SVC>_APP`. Contraseñas sin `$`. Detalle en *Secretos y migraciones* |
 | `CORS_ALLOWED_ORIGINS` | Orígenes del front separados por coma; por defecto `http://localhost:4200` |
 | `WALLET_HOST_PATH` | Solo `compose.yml`: ruta del wallet en el host; por defecto `./wallet` |
 | `REQUESTS_BASE_URL` | `http://requests:8081`. El compose se la pasa al BFF |
-| `CATALOG_BASE_URL` | `http://catalog:8082`. El compose se la pasa al BFF. Catalog usa las mismas `ORACLE_*` y el mismo wallet |
+| `CATALOG_BASE_URL` | `http://catalog:8082`. El compose se la pasa al BFF. Catalog usa su propio usuario y esquema (`BD_CATALOG`) y el mismo wallet |
 | `MQ_ADMIN_BASE_URL` | `http://mq-admin:8084`. El compose se la pasa al BFF. mq-admin no publica puerto |
 | `KAFKA_ADMIN_BASE_URL` | `http://kafka-admin:8085`. Solo `expose` |
 | `REPORT_BASE_URL` | `http://report:8086`. Solo `expose` |
@@ -90,6 +90,35 @@ Plantilla en `.env.example`; los valores de Entra ID están en `../docs/decision
 | `RABBIT_ADDRESSES`, `RABBIT_USER`, `RABBIT_PASSWORD` | Se pasan explícitamente a Requests y Notify. Local: nodos de la red MQ; EC2: endpoint privado del nodo 1 |
 | `RABBITMQ_HOST`, `RABBITMQ_PORT`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD`, `RABBITMQ_MANAGEMENT_URL`, `RABBITMQ_VHOST` | Solo mq-admin. Local: `rabbitmq-1`, `5672`, `http://rabbitmq-1:15672`, `/`. EC2: DNS o IP privada de EC2-MQ. Usuario y password deben coincidir con los de MQ |
 | `RABBIT_NETWORK_NAME` | Solo local: red externa MQ compartida por Requests, Notify y mq-admin |
+
+## Secretos y migraciones (EP3.5-06)
+
+Cada servicio con Oracle tiene su esquema (`BD_REQUESTS`, `BD_CATALOG`, `BD_REPORT`, `BD_AUDIT`), un dueño que solo migra y un usuario de aplicación `BD_<SVC>_APP`. El de audit solo puede `SELECT` e `INSERT`. Las migraciones Flyway viajan dentro del jar de cada servicio.
+
+**Cuentas (una vez, como ADMIN):** `../scripts/gen-create-users.ps1` genera `create-users.local.sql` con las contraseñas guardadas en SSM (archivo ignorado por git); se ejecuta en Database Actions con *Run Script*. La plantilla sin secretos es `../db/create-users.sql`.
+
+**Secretos en la EC2:** nada en archivos planos.
+
+| Dónde | Qué |
+|---|---|
+| SSM Parameter Store `/barriodigital/*` (SecureString) | `ORACLE_<SVC>_PASSWORD`, `ORACLE_<SVC>_OWNER_PASSWORD`, `RABBIT_PASSWORD`, `INTERNAL_TOKEN`, `SMTP_PASSWORD` |
+| Secrets Manager `barriodigital/oracle-wallet` | El wallet (tar.gz en base64) |
+| `~/barriodigital/env.config` | Configuración sin secretos (URLs, hosts, flags) |
+| `/run/barriodigital` (tmpfs) | `env` y `wallet/` que `secrets/load-secrets.sh` arma al desplegar; desaparecen al reiniciar |
+
+La instancia necesita un perfil con permisos sobre SSM, Secrets Manager y KMS (en el laboratorio, `LabInstanceProfile`).
+
+```bash
+./secrets/bootstrap-secrets.sh        # una vez: .env plano -> SSM/Secrets Manager + env.config
+./secrets/up.sh                       # carga secretos, migra los 4 esquemas y levanta compose.ec2.jars.yml
+./secrets/bootstrap-secrets.sh --purge   # tras verificar: borra .env y wallet planos
+```
+
+Tras reiniciar la EC2, correr `./secrets/up.sh` de nuevo (el tmpfs queda vacío).
+
+**Rotar una contraseña sin reconstruir imágenes:** (1) `ALTER USER BD_<SVC>_APP IDENTIFIED BY "<nueva>"` como ADMIN; (2) `aws ssm put-parameter --name /barriodigital/ORACLE_<SVC>_PASSWORD --type SecureString --overwrite --value "<nueva>"`; (3) `./secrets/up.sh`. Las imágenes no cambian: el valor se lee de SSM al recrear el contenedor.
+
+**Migraciones:** `./secrets/migrate-db.sh [servicio ...]` es idempotente. Historial de un servicio, conectado como su dueño: `SELECT "installed_rank","version","description","success" FROM "flyway_schema_history";`.
 
 ## Puertos
 

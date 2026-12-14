@@ -14,3 +14,7 @@ wallet/
 Thumbs.db
 docs/guion-demo.md
 docs/estudio/
+
+# EP3.5-06: config de la EC2 sin secretos y scripts SQL con contrasenas generadas
+apps/env.config
+*.local.sql

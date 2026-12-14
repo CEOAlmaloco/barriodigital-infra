@@ -17,12 +17,13 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError"
       ORACLE_URL: ${ORACLE_URL}
-      ORACLE_USER: ${ORACLE_USER}
-      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+      ORACLE_USER: ${ORACLE_CATALOG_USER:-BD_CATALOG_APP}
+      ORACLE_PASSWORD: ${ORACLE_CATALOG_PASSWORD:?Definir ORACLE_CATALOG_PASSWORD}
       ORACLE_WALLET_DIR: /wallet
+      ORACLE_SCHEMA: BD_CATALOG
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Definir endpoint privado de EC2-Kafka}
     volumes:
-      - ./wallet:/wallet:ro
+      - ${WALLET_DIR:-./wallet}:/wallet:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8082/actuator/health/readiness"]
       interval: 15s
@@ -136,12 +137,13 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError"
       ORACLE_URL: ${ORACLE_URL}
-      ORACLE_USER: ${ORACLE_USER}
-      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+      ORACLE_USER: ${ORACLE_REPORT_USER:-BD_REPORT_APP}
+      ORACLE_PASSWORD: ${ORACLE_REPORT_PASSWORD:?Definir ORACLE_REPORT_PASSWORD}
       ORACLE_WALLET_DIR: /wallet
+      ORACLE_SCHEMA: BD_REPORT
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Definir endpoint privado de EC2-Kafka}
     volumes:
-      - ./wallet:/wallet:ro
+      - ${WALLET_DIR:-./wallet}:/wallet:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8086/actuator/health/readiness"]
       interval: 15s
@@ -164,12 +166,13 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError"
       ORACLE_URL: ${ORACLE_URL}
-      ORACLE_USER: ${ORACLE_USER}
-      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+      ORACLE_USER: ${ORACLE_AUDIT_USER:-BD_AUDIT_APP}
+      ORACLE_PASSWORD: ${ORACLE_AUDIT_PASSWORD:?Definir ORACLE_AUDIT_PASSWORD}
       ORACLE_WALLET_DIR: /wallet
+      ORACLE_SCHEMA: BD_AUDIT
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Definir endpoint privado de EC2-Kafka}
     volumes:
-      - ./wallet:/wallet:ro
+      - ${WALLET_DIR:-./wallet}:/wallet:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8087/actuator/health/readiness"]
       interval: 15s
@@ -192,15 +195,16 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError"
       ORACLE_URL: ${ORACLE_URL}
-      ORACLE_USER: ${ORACLE_USER}
-      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+      ORACLE_USER: ${ORACLE_REQUESTS_USER:-BD_REQUESTS_APP}
+      ORACLE_PASSWORD: ${ORACLE_REQUESTS_PASSWORD:?Definir ORACLE_REQUESTS_PASSWORD}
       ORACLE_WALLET_DIR: /wallet
+      ORACLE_SCHEMA: BD_REQUESTS
       RABBIT_ADDRESSES: ${RABBIT_ADDRESSES:?Definir endpoint privado de EC2-MQ}
       RABBIT_USER: ${RABBIT_USER:-barriodigital}
       RABBIT_PASSWORD: ${RABBIT_PASSWORD:?Definir RABBIT_PASSWORD}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Definir endpoint privado de EC2-Kafka}
     volumes:
-      - ./wallet:/wallet:ro
+      - ${WALLET_DIR:-./wallet}:/wallet:ro
     depends_on:
       notify:
         condition: service_healthy
