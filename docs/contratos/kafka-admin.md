@@ -9,7 +9,7 @@ Los tópicos, sus parámetros y los eventos están en EP3-01. La publicación, e
 ### 1. Servicio y seguridad
 
 1. **Red:** puerto 8085, con `expose` y sin `ports`. Solo lo alcanza el BFF, con `KAFKA_ADMIN_BASE_URL=http://kafka-admin:8085`. No se publica en el API Gateway. El Gateway llega al BFF en `/api/kafka/{proxy+}` (EP3-55).
-2. **Token interno:** un filtro valida `X-Internal-Token` contra una variable de entorno antes que cualquier otra cosa. Sin token o con un valor distinto, 401. Ningún header `X-User-*` se lee sin un token válido.
+2. **Identidad firmada (EP3.5-07):** un filtro valida `Authorization: Bearer` emitido por el BFF (RS256, audiencia `kafka-admin`, JWKS del BFF) antes que cualquier otra cosa. Sin token válido, 401. Los `X-User-*` salen del claim firmado, no de la red. Reemplaza al antiguo `X-Internal-Token`.
 3. **Rol:** después del token, `X-User-Roles` debe incluir `Admin` o `ROLE_Admin`, sin distinguir mayúsculas, con la misma regla de mq-admin (EP2-04). Si no, 403.
 4. **Identidad para la auditoría:** `X-User-Id`, `X-User-Name` (codificado en URL, EP3-09) y `X-Source-Ip` (EP3-01, sección 9).
 5. **Cuerpo de error:** `status`, `error`, `message` y `path`, igual que mq-admin. `server.error.include-message: always`.

@@ -8,9 +8,9 @@ set -euo pipefail
 REGION="${AWS_REGION:-us-east-1}"
 APPS="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENVFILE="${ENVFILE:-$APPS/.env}"
-SECRET_KEYS="RABBIT_PASSWORD INTERNAL_TOKEN SMTP_PASSWORD"
+SECRET_KEYS="RABBIT_PASSWORD SMTP_PASSWORD"
 # Claves del .env viejo que ya no aplican (usuario unico de Oracle; ahora hay uno por servicio)
-DROP_KEYS="ORACLE_USER ORACLE_PASSWORD WALLET_HOST_PATH RABBITMQ_PASSWORD"
+DROP_KEYS="ORACLE_USER ORACLE_PASSWORD WALLET_HOST_PATH RABBITMQ_PASSWORD INTERNAL_TOKEN"
 
 if [ "${1:-}" = "--purge" ]; then
   shred -u "$ENVFILE" 2>/dev/null || rm -f "$ENVFILE"
@@ -37,6 +37,9 @@ for s in REQUESTS CATALOG REPORT AUDIT; do
     fi
   done
 done
+
+# Secretos del borde (EP3.5-07): secreto del Gateway y claves de identidad interna
+"$APPS/secrets/edge-secrets.sh" init
 
 # Configuracion sin secretos
 {

@@ -90,7 +90,6 @@ services:
       RABBITMQ_PASSWORD: ${RABBIT_PASSWORD:?Definir RABBIT_PASSWORD}
       RABBITMQ_MANAGEMENT_URL: ${RABBITMQ_MANAGEMENT_URL:-http://172.31.46.156:15672}
       RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
-      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Definir INTERNAL_TOKEN}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Definir endpoint privado de EC2-Kafka}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8084/actuator/health/readiness"]
@@ -114,7 +113,6 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError"
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Definir endpoint privado de EC2-Kafka}
-      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Definir INTERNAL_TOKEN}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8085/actuator/health/readiness"]
       interval: 15s
@@ -189,8 +187,8 @@ services:
         JAR: requests/app.jar
     image: barriodigital-apps-requests:ep3
     container_name: bd-requests
-    ports:
-      - "8081:8081"
+    expose:
+      - "8081"
     mem_limit: 768m
     environment:
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError"
@@ -226,8 +224,8 @@ services:
         JAR: bff/app.jar
     image: barriodigital-apps-bff:ep3
     container_name: bd-bff
-    ports:
-      - "8080:8080"
+    expose:
+      - "8080"
     mem_limit: 512m
     environment:
       JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError"
@@ -240,7 +238,10 @@ services:
       KAFKA_ADMIN_BASE_URL: http://kafka-admin:8085
       REPORT_BASE_URL: http://report:8086
       AUDIT_BASE_URL: http://audit:8087
-      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Definir INTERNAL_TOKEN}
+      GATEWAY_SECRET: ${GATEWAY_SECRET:?Definir GATEWAY_SECRET}
+      BFF_SIGNING_KEYS_FILE: /run/keys/signing-keys
+    volumes:
+      - ${KEYS_DIR:-./keys}:/run/keys:ro
     depends_on:
       requests:
         condition: service_started
@@ -262,5 +263,23 @@ services:
       start_period: 40s
     restart: unless-stopped
 
+  edge:
+    image: caddy:2-alpine
+    container_name: bd-edge
+    ports:
+      - "80:80"
+      - "443:443"
+    mem_limit: 64m
+    environment:
+      EDGE_HOST: ${EDGE_HOST:?Definir EDGE_HOST (hostname publico que resuelve a la Elastic IP)}
+    volumes:
+      - ./edge/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      bff:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   certificates:
+  caddy_data:

@@ -16,7 +16,7 @@ Define los endpoints de solo lectura de report (`/api/report/*`) y audit (`/api/
 
 1. **Solo el BFF los llama**, con los timeouts de `CatalogClientConfig` (EP3-44). El BFF reenvía `X-User-Id` y `X-User-Roles`, nunca el JWT.
 2. **Los servicios vuelven a comprobar el rol** (EP3-04, principio 2). `X-User-Roles` tiene que traer exactamente un rol, y ese rol tiene que estar permitido en el endpoint. Si no, 403 `No tienes el rol necesario para este recurso`, el mismo mensaje del BFF.
-3. **Sin token interno.** EP3-43 manda `X-Internal-Token` solo a mq-admin y kafka-admin. report y audit, como catalog, confían en los headers del BFF, y los protege que no publican puerto. Es un límite conocido (sección 8).
+3. **Identidad firmada (EP3.5-07).** report y audit exigen `Authorization: Bearer` emitido por el BFF con su audiencia; sin token válido, 401, y los `X-User-*` salen del claim firmado. Reemplaza la confianza en la red que había antes.
 
 **Roles por endpoint:**
 
@@ -363,7 +363,7 @@ Un valor fuera de esas listas responde 400, así el frontend puede usar listas d
 
 ### 8. Límites conocidos
 
-1. **Sin token interno en report y audit** (por plazo): confían en los headers del BFF, como catalog, y los protege que no publican puerto. audit expone IPs y motivos internos, así que es el primero al que conviene extenderlo. Mejora futura: enviar `X-Internal-Token` también a report y audit, como en EP3-43.
+1. **Resuelto en EP3.5-07:** report y audit ya verifican la identidad firmada por el BFF (antes confiaban en la red).
 2. **KPIs por funcionario** (por plazo): no se calculan. EP3-04 los menciona como consecuencia de que el Admin no tome trámites, pero ninguna ficha los pide.
 3. **Trámites anteriores a EP3-31** (heredado de EP3-06, límite 1): no aparecen en los KPIs ni en los plazos, y su timeline en audit empieza en el despliegue.
 4. **Ventanas fijas:** solo `last24h` y `last7d`, que son las que usa la pantalla (EP3-50). Una ventana configurable queda como mejora futura.
