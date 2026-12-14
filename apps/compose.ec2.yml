@@ -54,7 +54,6 @@ services:
       RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:?Definir RABBITMQ_PASSWORD}
       RABBITMQ_MANAGEMENT_URL: ${RABBITMQ_MANAGEMENT_URL:?Definir URL de Management de EC2-MQ}
       RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
-      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Definir INTERNAL_TOKEN}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8084/actuator/health/readiness"]
       interval: 20s
@@ -74,7 +73,6 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx384m"
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Definir endpoint privado de EC2-Kafka}
-      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Definir INTERNAL_TOKEN}
     healthcheck:
       test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8085/actuator/health/readiness"]
       interval: 20s
@@ -94,12 +92,13 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx384m"
       ORACLE_URL: ${ORACLE_URL}
-      ORACLE_USER: ${ORACLE_USER}
-      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+      ORACLE_USER: ${ORACLE_REPORT_USER:-BD_REPORT_APP}
+      ORACLE_PASSWORD: ${ORACLE_REPORT_PASSWORD:?Definir ORACLE_REPORT_PASSWORD}
       ORACLE_WALLET_DIR: /wallet
+      ORACLE_SCHEMA: BD_REPORT
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Definir endpoint privado de EC2-Kafka}
     volumes:
-      - ./wallet:/wallet:ro
+      - ${WALLET_DIR:-./wallet}:/wallet:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8086/actuator/health/readiness"]
       interval: 20s
@@ -119,12 +118,13 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx256m"
       ORACLE_URL: ${ORACLE_URL}
-      ORACLE_USER: ${ORACLE_USER}
-      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+      ORACLE_USER: ${ORACLE_AUDIT_USER:-BD_AUDIT_APP}
+      ORACLE_PASSWORD: ${ORACLE_AUDIT_PASSWORD:?Definir ORACLE_AUDIT_PASSWORD}
       ORACLE_WALLET_DIR: /wallet
+      ORACLE_SCHEMA: BD_AUDIT
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Definir endpoint privado de EC2-Kafka}
     volumes:
-      - ./wallet:/wallet:ro
+      - ${WALLET_DIR:-./wallet}:/wallet:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8087/actuator/health/readiness"]
       interval: 20s
@@ -139,20 +139,21 @@ services:
       dockerfile: Dockerfile
     container_name: bd-requests
     mem_limit: 768m
-    ports:
-      - "8081:8081"
+    expose:
+      - "8081"
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx512m"
       ORACLE_URL: ${ORACLE_URL}
-      ORACLE_USER: ${ORACLE_USER}
-      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+      ORACLE_USER: ${ORACLE_REQUESTS_USER:-BD_REQUESTS_APP}
+      ORACLE_PASSWORD: ${ORACLE_REQUESTS_PASSWORD:?Definir ORACLE_REQUESTS_PASSWORD}
       ORACLE_WALLET_DIR: /wallet
+      ORACLE_SCHEMA: BD_REQUESTS
       RABBIT_ADDRESSES: ${RABBIT_ADDRESSES:?Definir endpoint privado de EC2-MQ}
       RABBIT_USER: ${RABBIT_USER:-barriodigital}
       RABBIT_PASSWORD: ${RABBIT_PASSWORD:?Definir RABBIT_PASSWORD}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Definir endpoint privado de EC2-Kafka}
     volumes:
-      - ./wallet:/wallet:ro
+      - ${WALLET_DIR:-./wallet}:/wallet:ro
     depends_on:
       notify:
         condition: service_healthy
@@ -169,11 +170,12 @@ services:
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx384m"
       ORACLE_URL: ${ORACLE_URL}
-      ORACLE_USER: ${ORACLE_USER}
-      ORACLE_PASSWORD: ${ORACLE_PASSWORD}
+      ORACLE_USER: ${ORACLE_CATALOG_USER:-BD_CATALOG_APP}
+      ORACLE_PASSWORD: ${ORACLE_CATALOG_PASSWORD:?Definir ORACLE_CATALOG_PASSWORD}
       ORACLE_WALLET_DIR: /wallet
+      ORACLE_SCHEMA: BD_CATALOG
     volumes:
-      - ./wallet:/wallet:ro
+      - ${WALLET_DIR:-./wallet}:/wallet:ro
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health/readiness"]
       interval: 20s
@@ -188,8 +190,8 @@ services:
       dockerfile: Dockerfile
     container_name: bd-bff
     mem_limit: 512m
-    ports:
-      - "8080:8080"
+    expose:
+      - "8080"
     environment:
       JAVA_TOOL_OPTIONS: "-Xmx384m"
       AZURE_ISSUER_URI: ${AZURE_ISSUER_URI}
@@ -200,8 +202,11 @@ services:
       KAFKA_ADMIN_BASE_URL: ${KAFKA_ADMIN_BASE_URL:-http://kafka-admin:8085}
       REPORT_BASE_URL: ${REPORT_BASE_URL:-http://report:8086}
       AUDIT_BASE_URL: ${AUDIT_BASE_URL:-http://audit:8087}
-      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Definir INTERNAL_TOKEN}
+      GATEWAY_SECRET: ${GATEWAY_SECRET:?Definir GATEWAY_SECRET}
+      BFF_SIGNING_KEYS_FILE: /run/keys/signing-keys
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:4200}
+    volumes:
+      - ${KEYS_DIR:-./keys}:/run/keys:ro
     depends_on:
       requests:
         condition: service_started
@@ -215,5 +220,23 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  edge:
+    image: caddy:2-alpine
+    container_name: bd-edge
+    ports:
+      - "80:80"
+      - "443:443"
+    mem_limit: 64m
+    environment:
+      EDGE_HOST: ${EDGE_HOST:?Definir EDGE_HOST (hostname publico que resuelve a la Elastic IP)}
+    volumes:
+      - ./edge/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on:
+      bff:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   certificates:
+  caddy_data:

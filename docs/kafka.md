@@ -81,7 +81,7 @@ Detalle de puertos y listeners: `kafka/README.md`.
 4. requests + catalog + mq-admin (+ notify).  
 5. BFF; front en Amplify.
 
-Layout JAR en EC2: `apps/compose.ec2.jars.yml`. Variables: `KAFKA_BOOTSTRAP_SERVERS` (IP **privada** de ec2-kafka), `INTERNAL_TOKEN`.
+Layout JAR en EC2: `apps/compose.ec2.jars.yml`. Variables: `KAFKA_BOOTSTRAP_SERVERS` (IP **privada** de ec2-kafka).
 
 ### 3.3 Flujo trámite → KPIs (sin mocks)
 
@@ -144,4 +144,4 @@ Alineados a EP3-01 §12 y EP3-02 §9 (detalle en `decisiones.md`):
 6. **API timeline / consumidor audit de `requests.events`:** contrato EP3-07/40/42; implementación de timeline HTTP pendiente de cierre en audit.  
 7. **Replay DLT:** requiere mensaje con metadatos de destino útiles; un JSON suelto sin headers puede listarse y aún así marcarse `OMITIDO` al replay.  
 8. **Una instancia de requests** asume el relay (sin locking distribuido del outbox en este diseño).  
-9. **Secretos:** `.env` y wallet fuera de Git; `INTERNAL_TOKEN` solo en red interna / BFF.
+9. **Secretos:** `.env` y wallet fuera de Git; la identidad entre servicios va firmada por el BFF (EP3.5-07); no hay token compartido.
