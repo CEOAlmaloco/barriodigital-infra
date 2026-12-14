@@ -24,7 +24,7 @@ services:
     volumes:
       - ./wallet:/wallet:ro
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8082/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8082/actuator/health/readiness"]
       interval: 15s
       timeout: 5s
       retries: 12
@@ -63,7 +63,7 @@ services:
     volumes:
       - certificates:/app/data/certificates
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8083/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8083/actuator/health/readiness"]
       interval: 15s
       timeout: 5s
       retries: 12
@@ -92,7 +92,7 @@ services:
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Definir INTERNAL_TOKEN}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Definir endpoint privado de EC2-Kafka}
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8084/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8084/actuator/health/readiness"]
       interval: 15s
       timeout: 5s
       retries: 12
@@ -115,7 +115,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Definir endpoint privado de EC2-Kafka}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Definir INTERNAL_TOKEN}
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8085/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8085/actuator/health/readiness"]
       interval: 15s
       timeout: 5s
       retries: 12
@@ -143,7 +143,7 @@ services:
     volumes:
       - ./wallet:/wallet:ro
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8086/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8086/actuator/health/readiness"]
       interval: 15s
       timeout: 5s
       retries: 12
@@ -171,7 +171,7 @@ services:
     volumes:
       - ./wallet:/wallet:ro
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8087/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8087/actuator/health/readiness"]
       interval: 15s
       timeout: 5s
       retries: 12
@@ -207,7 +207,7 @@ services:
       kafka-admin:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8081/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8081/actuator/health/readiness"]
       interval: 15s
       timeout: 5s
       retries: 12
@@ -251,7 +251,7 @@ services:
       audit:
         condition: service_started
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8080/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8080/actuator/health/readiness"]
       interval: 15s
       timeout: 5s
       retries: 12

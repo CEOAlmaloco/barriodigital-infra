@@ -31,7 +31,7 @@ services:
     volumes:
       - certificates:/app/data/certificates
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8083/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8083/actuator/health/readiness"]
       interval: 20s
       timeout: 5s
       retries: 10
@@ -56,7 +56,7 @@ services:
       RABBITMQ_VHOST: ${RABBITMQ_VHOST:-/}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Definir INTERNAL_TOKEN}
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8084/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8084/actuator/health/readiness"]
       interval: 20s
       timeout: 5s
       retries: 10
@@ -76,7 +76,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Definir endpoint privado de EC2-Kafka}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Definir INTERNAL_TOKEN}
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8085/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8085/actuator/health/readiness"]
       interval: 20s
       timeout: 5s
       retries: 10
@@ -101,7 +101,7 @@ services:
     volumes:
       - ./wallet:/wallet:ro
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8086/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8086/actuator/health/readiness"]
       interval: 20s
       timeout: 5s
       retries: 10
@@ -126,7 +126,7 @@ services:
     volumes:
       - ./wallet:/wallet:ro
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8087/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8087/actuator/health/readiness"]
       interval: 20s
       timeout: 5s
       retries: 10
@@ -175,7 +175,7 @@ services:
     volumes:
       - ./wallet:/wallet:ro
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health/readiness"]
       interval: 20s
       timeout: 5s
       retries: 10

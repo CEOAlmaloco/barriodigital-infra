@@ -33,8 +33,10 @@ de éxito antes de continuar con Requests y los demás servicios:
 docker compose --env-file .env up -d --build
 docker compose ps
 curl -i http://localhost:8080/actuator/health
-curl -i http://localhost:8081/actuator/health
+curl -i http://localhost:8081/actuator/health/readiness
 ```
+
+Los compose usan `/actuator/health/readiness` para decidir el tráfico (EP3.5-05). `/actuator/health/liveness` indica solo que el proceso vive. El health público muestra el estado, sin detalles de la base.
 
 ## EC2 (layout plano `~/barriodigital`)
 
@@ -102,7 +104,7 @@ Plantilla en `.env.example`; los valores de Entra ID están en `../docs/decision
 
 ## Límites de memoria (EP3-16 / EP3-54)
 
-La EC2 de apps es una `t3.medium` (~4 GiB). Los dos compose fijan `mem_limit` por servicio y `JAVA_TOOL_OPTIONS=-Xmx...` para que la JVM no crezca sin tope. Presupuesto total de límites: **4096 MB** con los 8 servicios (ajusto al tope de la instancia; vigilar swap/picos o subir de tamaño si hace falta).
+La EC2 de apps pasa a `t3.large` (8 GiB, EP3.5-05). Los valores de esta sección son los de la `t3.medium` y quedan hasta medir los `mem_limit` en la `t3.large` (método en `docs/operacion/plan-memoria-apps.md`, sección 4). Los dos compose fijan `mem_limit` por servicio y `JAVA_TOOL_OPTIONS=-Xmx...` para que la JVM no crezca sin tope. Presupuesto total de límites: **4096 MB** con los 8 servicios (ajusto al tope de la instancia; vigilar swap/picos o subir de tamaño si hace falta).
 
 | Servicio | `mem_limit` | `-Xmx` |
 |---|---|---|
