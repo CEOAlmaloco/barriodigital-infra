@@ -143,7 +143,7 @@ Los 30 días de `processed_events` cubren el tiempo en que un duplicado puede ll
 
 ### 5. Visibilidad del outbox
 
-El health de requests (`/actuator/health`) incluye un componente `outbox` con la cantidad de eventos pendientes y la antigüedad del más viejo. Es informativo: no cambia el estado `UP` del servicio.
+El detalle del outbox de requests se ve en `/actuator/health/outbox-detalle`, con un componente `outbox` con la cantidad de eventos pendientes y la antigüedad del más viejo. Es informativo: no cambia el estado `UP` del servicio.
 
 ```json
 {

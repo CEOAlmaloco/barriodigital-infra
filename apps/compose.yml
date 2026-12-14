@@ -45,7 +45,7 @@ services:
       - default
       - mq
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8083/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8083/actuator/health/readiness"]
       interval: 20s
       timeout: 5s
       retries: 10
@@ -72,7 +72,7 @@ services:
       - default
       - mq
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8084/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8084/actuator/health/readiness"]
       interval: 20s
       timeout: 5s
       retries: 10
@@ -91,7 +91,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:?Definir KAFKA_BOOTSTRAP_SERVERS}
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?Definir INTERNAL_TOKEN}
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8085/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8085/actuator/health/readiness"]
       interval: 20s
       timeout: 5s
       retries: 10
@@ -115,7 +115,7 @@ services:
     volumes:
       - ${WALLET_HOST_PATH:-./wallet}:/wallet:ro
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8086/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8086/actuator/health/readiness"]
       interval: 20s
       timeout: 5s
       retries: 10
@@ -139,7 +139,7 @@ services:
     volumes:
       - ${WALLET_HOST_PATH:-./wallet}:/wallet:ro
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8087/actuator/health"]
+      test: ["CMD", "curl", "-fsS", "--max-time", "4", "http://localhost:8087/actuator/health/readiness"]
       interval: 20s
       timeout: 5s
       retries: 10
@@ -172,7 +172,7 @@ services:
       notify:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8081/actuator/health/readiness"]
       interval: 20s
       timeout: 5s
       retries: 10
@@ -195,7 +195,7 @@ services:
     volumes:
       - ${WALLET_HOST_PATH:-./wallet}:/wallet:ro
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8082/actuator/health/readiness"]
       interval: 20s
       timeout: 5s
       retries: 10
@@ -233,7 +233,7 @@ services:
       audit:
         condition: service_started
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health/readiness"]
       interval: 20s
       timeout: 5s
       retries: 10
