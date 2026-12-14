@@ -1,0 +1,12 @@
+# Borde TLS (EP3.5-07). Termina HTTPS con certificado gratuito de Let's Encrypt para EDGE_HOST
+# (p. ej. 54-1-2-3.sslip.io, que resuelve a la Elastic IP) y reenvia solo al BFF.
+# El Gateway entra por aqui con X-Gateway-Secret; el BFF rechaza (403) lo que no lo traiga.
+{$EDGE_HOST} {
+	# El JWKS de identidad interna solo se consulta dentro de la red de compose.
+	@internal path /internal/*
+	respond @internal 404
+
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+	reverse_proxy bff:8080
+}

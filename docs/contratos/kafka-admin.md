@@ -9,7 +9,7 @@ Los tópicos, sus parámetros y los eventos están en EP3-01. La publicación, e
 ### 1. Servicio y seguridad
 
 1. **Red:** puerto 8085, con `expose` y sin `ports`. Solo lo alcanza el BFF, con `KAFKA_ADMIN_BASE_URL=http://kafka-admin:8085`. No se publica en el API Gateway. El Gateway llega al BFF en `/api/kafka/{proxy+}` (EP3-55).
-2. **Token interno:** un filtro valida `X-Internal-Token` contra una variable de entorno antes que cualquier otra cosa. Sin token o con un valor distinto, 401. Ningún header `X-User-*` se lee sin un token válido.
+2. **Identidad firmada (EP3.5-07):** un filtro valida `Authorization: Bearer` emitido por el BFF (RS256, audiencia `kafka-admin`, JWKS del BFF) antes que cualquier otra cosa. Sin token válido, 401. Los `X-User-*` salen del claim firmado, no de la red. Reemplaza al antiguo `X-Internal-Token`.
 3. **Rol:** después del token, `X-User-Roles` debe incluir `Admin` o `ROLE_Admin`, sin distinguir mayúsculas, con la misma regla de mq-admin (EP2-04). Si no, 403.
 4. **Identidad para la auditoría:** `X-User-Id`, `X-User-Name` (codificado en URL, EP3-09) y `X-Source-Ip` (EP3-01, sección 9).
 5. **Cuerpo de error:** `status`, `error`, `message` y `path`, igual que mq-admin. `server.error.include-message: always`.
@@ -143,7 +143,7 @@ Son los cinco de EP3-01: `requests.events`, `audit.timeline` y las tres DLT. Se 
 }
 ```
 
-`editable` ya considera si el tópico es del sistema, así que el panel no repite la regla.
+`editable` ya considera si el tópico es del sistema, así que el cliente no repite la regla.
 
 **Fuente de cada configuración:**
 
@@ -519,7 +519,7 @@ Las consultas y los dry run no generan eventos. El replay se audita aunque se de
 
 ### 11. Límites conocidos
 
-1. **Replays repetidos:** kafka-admin no tiene base de datos y Kafka no permite borrar un mensaje individual de la DLT. Un segundo replay del mismo mensaje lo reenvía otra vez. La idempotencia lo absorbe, salvo el caso de los 30 días en report (EP3-02, sección 10). El panel de EP3-73 podría marcar los `eventId` ya reenviados consultando los eventos `topic.dlt-replayed` en audit. Es opcional.
+1. **Replays repetidos:** kafka-admin no tiene base de datos y Kafka no permite borrar un mensaje individual de la DLT. Un segundo replay del mismo mensaje lo reenvía otra vez. La idempotencia lo absorbe, salvo el caso de los 30 días en report (EP3-02, sección 10). Antes de reenviar, se pueden revisar los `eventId` ya reenviados en los eventos `topic.dlt-replayed` de audit.
 2. **El replay se detiene ante la primera falla**, también en particiones no relacionadas con ella.
 3. **Replay degradado:** con una verificación de brokers y una búsqueda lentas, puede no enviarse nada dentro del tope (sección 8).
 4. **Búsqueda por `eventId`:** recorre la DLT completa dentro de un tope de 5 segundos. Con 14 días de retención y el volumen de la demo, el costo es bajo.
